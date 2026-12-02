@@ -1,0 +1,2 @@
+# Keep shell scripts LF-only so they run in Git Bash/WSL after checkout.
+*.sh text eol=lf

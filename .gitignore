@@ -11,9 +11,13 @@ wheels/
 
 # env file
 .env
+.env.bak
+.env.tmp
 
 .ruff_cache
 transcriptions
 config.json
+config.json.bak
+config.json.tmp
 
 .DS_Store

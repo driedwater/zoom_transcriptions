@@ -1,7 +1,7 @@
 [project]
 name = "zoom-transcriptions"
 version = "0.1.0"
-description = "Add your description here"
+description = "Download Zoom lecture transcripts from D2L Brightspace"
 readme = "README.md"
 authors = [
     { name = "driedwater", email = "88548136+driedwater@users.noreply.github.com" }
@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "playwright>=1.63.0",
     "python-dotenv>=1.2.3",
+    "rich>=13.7.0",
     "webvtt-py>=0.5.1",
 ]
 

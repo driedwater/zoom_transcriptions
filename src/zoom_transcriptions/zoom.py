@@ -37,8 +37,7 @@ async def _handle_passcode(page: Page, password: str, headed: bool) -> None:
     await passcode_input.fill(password)
 
     needs_captcha = (
-        await captcha_locator.count() > 0
-        and await captcha_locator.first.is_visible()
+        await captcha_locator.count() > 0 and await captcha_locator.first.is_visible()
     )
     if not needs_captcha:
         try:
@@ -57,7 +56,11 @@ async def _handle_passcode(page: Page, password: str, headed: bool) -> None:
             ) or await enabled_btn.count() == 0
             if not needs_captcha:
                 err = page.locator('[role="alert"], .zoom-form-item__error')
-                msg = (await err.first.inner_text()).strip() if await err.count() > 0 else ""
+                msg = (
+                    (await err.first.inner_text()).strip()
+                    if await err.count() > 0
+                    else ""
+                )
                 raise RuntimeError(
                     f"Zoom passcode validation failed: {msg or 'timed out waiting for player'}"
                 )
@@ -67,7 +70,9 @@ async def _handle_passcode(page: Page, password: str, headed: bool) -> None:
             raise RuntimeError(
                 "Zoom requires a CAPTCHA. Re-run with --headed to solve it once in Chromium."
             )
-        print("    🧩 Zoom requires a CAPTCHA — solve it in Chromium and click Confirm...")
+        print(
+            "    🧩 Zoom requires a CAPTCHA — solve it in Chromium and click Confirm..."
+        )
         await passcode_input.wait_for(state="detached", timeout=180_000)
 
     await page.wait_for_load_state("domcontentloaded")
@@ -86,15 +91,33 @@ async def fetch_zoom_recording(
     if parsed.path not in page.url:
         await page.goto(url, wait_until="domcontentloaded")
 
-    await page.wait_for_function("() => Boolean(window.__zm_unified_player__)")
-    await page.wait_for_function(
-        "() => Boolean(document.querySelector('input[type=\"password\"], video'))"
-    )
+    # The recording page either boots the unified player directly or redirects
+    # to a passcode form first — wait for whichever appears.
+    try:
+        await page.wait_for_function(
+            "() => Boolean(window.__zm_unified_player__) || "
+            "Boolean(document.querySelector('input[type=\"password\"]'))"
+        )
+    except PlaywrightTimeoutError:
+        print(
+            f"    ⏱️  Neither player nor passcode form loaded | url={page.url} | title={await page.title()!r}"
+        )
+        raise
 
     passcode_input = page.locator('input[type="password"]')
     if await passcode_input.count() > 0 and await passcode_input.first.is_visible():
         print("🔑 Validating Zoom password...")
         await _handle_passcode(page, password, headed=headed)
+    else:
+        try:
+            await page.wait_for_function(
+                "() => Boolean(document.querySelector('input[type=\"password\"], video'))"
+            )
+        except PlaywrightTimeoutError:
+            print(
+                f"    ⏱️  Neither password form nor video loaded | url={page.url} | title={await page.title()!r}"
+            )
+            raise
 
     cfg = await page.evaluate("() => window.__zm_unified_player__")
     api_base = cfg.get("apiDomain") or f"{parsed.scheme}://{parsed.netloc}/"
@@ -110,10 +133,9 @@ async def fetch_zoom_recording(
         raise RuntimeError(
             f"Could not read Zoom recording info: {info_json.get('errorMessage') or info_json.get('errorCode')}"
         )
-    topic = (
-        ((info_json.get("result") or {}).get("mediaInfo") or {}).get("mediaTopic")
-        or "Zoom Recording"
-    )
+    topic = ((info_json.get("result") or {}).get("mediaInfo") or {}).get(
+        "mediaTopic"
+    ) or "Zoom Recording"
     print(f"📌 Recording Topic: {topic}")
 
     feat_resp = await req.get(urllib.parse.urljoin(api_base, feature_api))
@@ -146,7 +168,9 @@ async def fetch_zoom_recording(
                 start = (item.get("startTime") or "").split(".")[0]
                 speaker = (item.get("userName") or "").strip()
                 lines.append(
-                    f"[{start}] **{speaker}**: {text}" if speaker else f"[{start}] {text}"
+                    f"[{start}] **{speaker}**: {text}"
+                    if speaker
+                    else f"[{start}] {text}"
                 )
             return "\n\n".join(lines)
 
